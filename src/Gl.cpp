@@ -77,8 +77,8 @@ namespace gl {
             if (format != 0 && SetPixelFormat(dc, format, &descriptor)) {
                 if (HGLRC context = wglCreateContext(dc)) {
                     if (wglMakeCurrent(dc, context)) {
-                        extensions.choosePixelFormat = Cast<ChoosePixelFormatArb>(wglGetProcAddress("wglChoosePixelFormatARB"));
-                        extensions.createContextAttribs = Cast<CreateContextAttribsArb>(wglGetProcAddress("wglCreateContextAttribsARB"));
+                        extensions.choosePixelFormat = Cast<ChoosePixelFormatArb>(GetProc("wglChoosePixelFormatARB"));
+                        extensions.createContextAttribs = Cast<CreateContextAttribsArb>(GetProc("wglCreateContextAttribsARB"));
                         wglMakeCurrent(nullptr, nullptr);
                     }
                     wglDeleteContext(context);
@@ -154,8 +154,10 @@ namespace gl {
         PIXELFORMATDESCRIPTOR descriptor = BasicPixelFormat();
         if (format == 0)
             format = ChoosePixelFormat(m_dc, &descriptor);
-        if (format == 0 || !DescribePixelFormat(m_dc, format, sizeof(descriptor), &descriptor) || !SetPixelFormat(m_dc, format, &descriptor))
+        if (format == 0 || !DescribePixelFormat(m_dc, format, sizeof(descriptor), &descriptor) || !SetPixelFormat(m_dc, format, &descriptor)) {
+            ReleaseDC(window, m_dc);
             throw std::runtime_error("The window has no OpenGL pixel format.");
+        }
 
         // OpenGL 4.6 core, or 4.5 where the driver stops there.
         for (int minor : {6, 5}) {
@@ -193,7 +195,7 @@ namespace gl {
         auto text = [](GLenum name) { const unsigned char* value = glGetString(name); return value ? std::string(reinterpret_cast<const char*>(value)) : std::string(); };
         m_description = std::format("OpenGL {}.{} - {}", major, minor, text(GL_RENDERER));
 
-        if (auto swapInterval = Cast<SwapIntervalExt>(wglGetProcAddress("wglSwapIntervalEXT")))
+        if (auto swapInterval = Cast<SwapIntervalExt>(GetProc("wglSwapIntervalEXT")))
             swapInterval(1);
 
 #ifdef _DEBUG
